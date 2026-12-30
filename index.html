@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkyPulse — Live Weather</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="theme-clear-day">
+  <!-- Live Animated Weather Background Canvas -->
+  <canvas id="weatherCanvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- Compact Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+        </div>
+        <div>
+          <h1>SkyPulse</h1>
+          <span class="subtitle">Real-time Forecast</span>
+        </div>
+      </div>
+
+      <!-- Search with Keyboard & Live Autocomplete -->
+      <div class="search-wrapper">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <input
+            type="text"
+            id="cityInput"
+            placeholder="Search city... (press /)"
+            autocomplete="off"
+            aria-label="Search city"
+          />
+          <button id="geoBtn" class="icon-btn" title="Use my location" aria-label="Use my location">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
+              <circle cx="12" cy="12" r="6"></circle>
+              <circle cx="12" cy="12" r="2" fill="currentColor"></circle>
+            </svg>
+          </button>
+        </div>
+        <ul id="suggestionsList" class="suggestions-dropdown hidden" role="listbox"></ul>
+      </div>
+
+      <!-- Live & Unit Controls -->
+      <div class="controls">
+        <button id="liveToggleBtn" class="live-pill active" title="Toggle 60s live auto-sync">
+          <span class="pulse-dot"></span>
+          <span id="liveStatusText">LIVE • 60s</span>
+        </button>
+
+        <button id="refreshBtn" class="glass-btn" title="Refresh now" aria-label="Refresh weather">
+          <svg id="refreshIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+            <path d="M21 3v6h-6"></path>
+          </svg>
+        </button>
+
+        <div class="unit-toggle" role="group" aria-label="Temperature unit">
+          <button class="unit-btn active" data-unit="C">°C</button>
+          <button class="unit-btn" data-unit="F">°F</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Quick City Switcher -->
+    <div class="city-bar">
+      <div id="savedCitiesList" class="saved-cities-list"></div>
+      <button id="pinCityBtn" class="pin-btn" title="Pin or unpin current city">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 17v5M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
+        </svg>
+        <span id="pinBtnText">Pin City</span>
+      </button>
+    </div>
+
+    <!-- Error Toast -->
+    <div id="errorBanner" class="error-banner hidden" role="alert">
+      <span id="errorMessage">Unable to load weather data.</span>
+      <button id="dismissErrorBtn" aria-label="Dismiss">&times;</button>
+    </div>
+
+    <!-- Clean 2-Column Bento Dashboard -->
+    <main id="dashboardGrid" class="dashboard-grid">
+      <!-- Left Column -->
+      <div class="main-col">
+        <!-- Hero Card -->
+        <section class="card hero-card animate-in" style="--delay: 0ms">
+          <div class="hero-left">
+            <div class="location-row">
+              <h2 id="cityName">Loading...</h2>
+              <span id="countryBadge" class="badge">--</span>
+            </div>
+            <p id="localTime" class="local-time">--:--:--</p>
+
+            <div class="temp-row">
+              <span id="currentTemp" class="current-temp">--°</span>
+              <div class="temp-meta">
+                <span id="weatherDesc" class="weather-desc">--</span>
+                <span id="feelsLike" class="feels-like">Feels like --°</span>
+                <span id="todayHighLow" class="high-low">H: --° · L: --°</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-right">
+            <div id="heroIcon" class="hero-weather-icon"></div>
+            <div class="sun-arc-box">
+              <svg class="sun-arc-svg" viewBox="0 0 160 72">
+                <path class="arc-track" d="M 12 62 A 68 68 0 0 1 148 62" />
+                <path id="sunArcProgress" class="arc-fill" d="M 12 62 A 68 68 0 0 1 148 62" />
+                <circle id="sunDot" class="sun-dot" cx="12" cy="62" r="5" />
+              </svg>
+              <div class="sun-times">
+                <span>Sunrise <strong id="sunriseTime">--:--</strong></span>
+                <span>Sunset <strong id="sunsetTime">--:--</strong></span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Interactive 24-Hour Curve -->
+        <section class="card hourly-card animate-in" style="--delay: 80ms">
+          <div class="card-header">
+            <div>
+              <h3>Next 24 Hours</h3>
+              <p id="hourlyHoverInfo" class="muted">Move across the graph to inspect each hour</p>
+            </div>
+            <span id="lastUpdated" class="sync-tag">Syncing...</span>
+          </div>
+
+          <div id="chartWrapper" class="chart-wrapper">
+            <svg id="hourlyChart" class="hourly-chart"></svg>
+            <div id="chartTooltip" class="chart-tooltip hidden"></div>
+          </div>
+
+          <div id="hourlyStrip" class="hourly-strip"></div>
+        </section>
+
+        <!-- 4 Clean Metric Cards -->
+        <section class="metrics-grid animate-in" style="--delay: 140ms">
+          <div class="card metric-card">
+            <span class="metric-label">Humidity</span>
+            <strong id="humidityVal" class="metric-value">--%</strong>
+            <div class="progress-bar"><div id="humidityBar" class="progress-fill"></div></div>
+          </div>
+
+          <div class="card metric-card">
+            <span class="metric-label">Wind</span>
+            <div class="wind-row">
+              <strong id="windVal" class="metric-value">-- km/h</strong>
+              <span id="windDirArrow" class="wind-arrow" title="Wind direction">↑</span>
+            </div>
+            <span id="windDirText" class="metric-sub">--</span>
+          </div>
+
+          <div class="card metric-card">
+            <span class="metric-label">UV Index</span>
+            <strong id="uvVal" class="metric-value">--</strong>
+            <div class="progress-bar"><div id="uvBar" class="progress-fill uv-fill"></div></div>
+            <span id="uvText" class="metric-sub">--</span>
+          </div>
+
+          <div class="card metric-card">
+            <span class="metric-label">Pressure</span>
+            <strong id="pressureVal" class="metric-value">-- hPa</strong>
+            <span id="pressureText" class="metric-sub">--</span>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: 5-Day Forecast -->
+      <aside class="side-col">
+        <section class="card forecast-card animate-in" style="--delay: 100ms">
+          <div class="card-header">
+            <div>
+              <h3>5-Day Forecast</h3>
+              <p class="muted">Select a day for details</p>
+            </div>
+            <span class="pill-tag">5 Days</span>
+          </div>
+
+          <div id="forecastList" class="forecast-list"></div>
+
+          <div id="dayDetailBox" class="day-detail-box hidden">
+            <div class="detail-header">
+              <strong id="detailDayTitle">--</strong>
+              <span id="detailCondition" class="badge">--</span>
+            </div>
+            <div class="detail-stats">
+              <div><span>Rain</span><strong id="detailRain">--%</strong></div>
+              <div><span>UV Peak</span><strong id="detailUv">--</strong></div>
+              <div><span>Daylight</span><strong id="detailDaylight">--</strong></div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
